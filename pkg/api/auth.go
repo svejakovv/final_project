@@ -4,12 +4,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
+
+var CfgPassword string
 
 type Claims struct {
 	PasswordHash string `json:"password_hash"`
@@ -26,38 +28,37 @@ func SigninHandler(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Password string `json:"password"`
 	}
+
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		sendError(w, "Ошибка десериализации")
+		sendError(w, "Ошибка десериализации", http.StatusBadRequest)
 		return
 	}
 
-	pass := os.Getenv("TODO_PASSWORD")
-	if input.Password != pass {
-		sendError(w, "Неверный пароль")
+	if input.Password != CfgPassword {
+		sendError(w, "Неверный пароль", http.StatusUnauthorized)
 		return
 	}
 
 	claims := &Claims{
-		PasswordHash: hashPassword(pass),
+		PasswordHash: hashPassword(CfgPassword),
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(8 * time.Hour)),
 		},
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString([]byte(pass))
+	tokenString, err := token.SignedString([]byte(CfgPassword))
 	if err != nil {
-		sendError(w, "Ошибка создания токена")
+		sendError(w, "Ошибка создания токена", http.StatusInternalServerError)
 		return
 	}
 
-	sendJSONResponse(w, map[string]string{"token": tokenString})
+	sendJSONResponse(w, map[string]string{"token": tokenString}, http.StatusOK)
 }
 
 func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		pass := os.Getenv("TODO_PASSWORD")
-		if len(pass) > 0 {
+		if len(CfgPassword) > 0 {
 			cookie, err := r.Cookie("token")
 			if err != nil {
 				http.Error(w, "Authentication required", http.StatusUnauthorized)
@@ -66,10 +67,13 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 			claims := &Claims{}
 			token, err := jwt.ParseWithClaims(cookie.Value, claims, func(token *jwt.Token) (interface{}, error) {
-				return []byte(pass), nil
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
+				return []byte(CfgPassword), nil
 			})
 
-			if err != nil || !token.Valid || claims.PasswordHash != hashPassword(pass) {
+			if err != nil || !token.Valid || claims.PasswordHash != hashPassword(CfgPassword) {
 				http.Error(w, "Authentication required", http.StatusUnauthorized)
 				return
 			}

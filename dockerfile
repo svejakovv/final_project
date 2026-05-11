@@ -18,12 +18,6 @@ WORKDIR /app
 COPY --from=builder /todo-app .
 COPY --from=builder /app/web ./web
 
-ENV TODO_PORT=7540
-ENV TODO_DBFILE=data/scheduler.db
-ENV TODO_PASSWORD=""
-
 RUN mkdir data
-
-EXPOSE 7540
 
 CMD ["./todo-app"]

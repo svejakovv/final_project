@@ -21,6 +21,9 @@ func main() {
 		dbFile = "scheduler.db"
 	}
 
+	password := os.Getenv("TODO_PASSWORD")
+	api.CfgPassword = password
+
 	database, err := db.Init(dbFile)
 	if err != nil {
 		log.Fatalf("Ошибка инициализации БД: %v", err)
@@ -41,14 +44,13 @@ func main() {
 
 	fmt.Printf("Сервер запущен на порту %s, БД: %s\n", port, dbFile)
 
-	if os.Getenv("TODO_PASSWORD") != "" {
+	if password != "" {
 		fmt.Println("Режим аутентификации: ВКЛЮЧЕН")
 	} else {
 		fmt.Println("Режим аутентификации: ВЫКЛЮЧЕН (пароль не задан)")
 	}
 
-	err = http.ListenAndServe(":"+port, nil)
-	if err != nil {
-		log.Fatal(err)
+	if err := http.ListenAndServe(":"+port, nil); err != nil {
+		log.Println("Ошибка запуска сервера:", err)
 	}
 }

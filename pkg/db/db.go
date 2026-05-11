@@ -44,6 +44,7 @@ func Init(dbFile string) (*sqlx.DB, error) {
 	if install {
 		_, err = db.Exec(schema)
 		if err != nil {
+			db.Close()
 			return nil, err
 		}
 	}
@@ -78,7 +79,10 @@ func UpdateTask(db *sqlx.DB, t Task) error {
 	if err != nil {
 		return err
 	}
-	count, _ := res.RowsAffected()
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if count == 0 {
 		return fmt.Errorf("задача не найдена")
 	}
@@ -105,7 +109,10 @@ func DeleteTask(db *sqlx.DB, id string) error {
 	if err != nil {
 		return err
 	}
-	count, _ := res.RowsAffected()
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if count == 0 {
 		return fmt.Errorf("задача не найдена")
 	}
@@ -117,7 +124,10 @@ func UpdateTaskDate(db *sqlx.DB, id string, nextDate string) error {
 	if err != nil {
 		return err
 	}
-	count, _ := res.RowsAffected()
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if count == 0 {
 		return fmt.Errorf("задача не найдена")
 	}
